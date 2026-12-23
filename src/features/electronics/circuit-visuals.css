@@ -1,0 +1,107 @@
+.cv-frame,
+.cv-graph,
+.cv-lookup {
+  margin: 18px 0 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+}
+.cv-frame svg,
+.cv-graph svg {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  margin: auto;
+}
+.cv-frame figcaption,
+.cv-readout {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.cv-wire,
+.cv-grid {
+  fill: none;
+  stroke: var(--muted, #8b97a2);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.cv-grid {
+  stroke-width: 1;
+  opacity: 0.35;
+}
+.cv-label {
+  fill: var(--text, #dce6ee);
+  font:
+    12px system-ui,
+    sans-serif;
+}
+.cv-resistor {
+  fill: #d3a772;
+  stroke: #8b633c;
+  stroke-width: 2;
+}
+.cv-node,
+.cv-led {
+  fill: var(--accent, #28b8c9);
+  stroke: var(--accent, #28b8c9);
+  stroke-width: 2;
+}
+.cv-source {
+  fill: var(--bg, #17212b);
+  stroke: var(--muted, #8b97a2);
+  stroke-width: 2;
+}
+.cv-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cv-slider input {
+  flex: 1;
+  min-width: 120px;
+  accent-color: var(--accent);
+}
+.cv-lookup summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.cv-lookup .text-field {
+  margin-top: 12px;
+}
+.cv-lookup p,
+.cv-lookup a {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.cv-lookup a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.cv-cursor {
+  animation: cv-sweep 3s linear infinite;
+  opacity: 0.8;
+}
+@keyframes cv-sweep {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(410px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-cursor {
+    animation: none;
+  }
+}

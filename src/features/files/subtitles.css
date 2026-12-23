@@ -1,0 +1,8 @@
+.subtitle-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:12px;margin-top:16px}
+.subtitle-file-button{position:relative;display:inline-flex;min-height:38px;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+.subtitle-file-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.subtitle-editor textarea{min-height:250px}
+.subtitle-output{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.subtitle-output textarea{min-height:220px}
+@media(max-width:700px){.subtitle-toolbar{grid-template-columns:1fr 1fr}.subtitle-file-button{grid-column:1/-1}}
+@media(max-width:480px){.subtitle-toolbar{grid-template-columns:1fr}.subtitle-file-button{grid-column:auto}.subtitle-editor textarea{min-height:190px}}

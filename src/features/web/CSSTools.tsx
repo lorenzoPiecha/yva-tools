@@ -82,3 +82,28 @@ export function CssUnitConverter() {
   const px = valid ? parsed : 0; const rem = valid ? parsed / parsedBase : 0;
   return <Panel title="Conversor de unidades CSS" description="Converta px e rem com o tamanho base do documento configurável."><div className="unit-controls"><label className="text-field"><span>Valor em px</span><NumberField label="Valor em pixels" value={value} onChange={setValue} min="0" step="1" unit="px"/></label><label className="text-field"><span>Tamanho base (px)</span><NumberField label="Tamanho base em pixels" value={base} onChange={setBase} min="1" step="1" unit="px"/></label></div>{valid ? <div className="conversion-grid"><div className="format-row"><span>REM</span><code>{Number(rem.toFixed(4))}rem</code></div><div className="format-row"><span>PX</span><code>{px}px</code></div></div> : <p className="validation-message" role="alert">Digite valores numéricos e uma base maior que zero.</p>}</Panel>;
 }
+
+export function ClampGenerator() {
+  const [minSize, setMinSize] = useState(16);
+  const [maxSize, setMaxSize] = useState(40);
+  const [minWidth, setMinWidth] = useState(320);
+  const [maxWidth, setMaxWidth] = useState(1440);
+  const valid = maxSize > minSize && maxWidth > minWidth;
+  const slopeVw = valid ? ((maxSize - minSize) / (maxWidth - minWidth)) * 100 : 0;
+  const intercept = valid ? minSize - (slopeVw / 100) * minWidth : 0;
+  const clamp = valid
+    ? `clamp(${minSize}px, calc(${intercept.toFixed(3)}px + ${slopeVw.toFixed(3)}vw), ${maxSize}px)`
+    : '';
+  const controls = [
+    { label: 'Tamanho mínimo', value: minSize, set: setMinSize, min: 1, max: 256, unit: 'px' },
+    { label: 'Tamanho máximo', value: maxSize, set: setMaxSize, min: 2, max: 512, unit: 'px' },
+    { label: 'Largura mínima', value: minWidth, set: setMinWidth, min: 240, max: 3840, unit: 'px' },
+    { label: 'Largura máxima', value: maxWidth, set: setMaxWidth, min: 320, max: 5120, unit: 'px' },
+  ];
+  return <Panel title="Gerador CSS clamp()" description="Gere um valor fluido que cresce entre dois tamanhos de tela e respeita limites mínimo e máximo.">
+    <div className="clamp-preview-stage"><p style={valid ? { fontSize: clamp } : undefined}>{valid ? 'Texto fluido responsivo' : 'Ajuste os valores para gerar a prévia.'}</p></div>
+    <div className="clamp-controls">{controls.map(({ label, value, set, min, max, unit }) => <label className="text-field" key={label}><span>{label} ({unit})</span><NumberField label={label} value={value} onChange={(raw) => set(Math.max(min, Math.min(max, Number(raw) || min)))} min={String(min)} max={String(max)} step="1" unit={unit}/></label>)}</div>
+    {valid ? <CopyCode value={`font-size: ${clamp};`}/> : <p className="validation-message" role="alert">O tamanho máximo e a largura máxima precisam ser maiores que os mínimos.</p>}
+    <p className="electronics-note">A interpolação é calculada em pixels de viewport. A fonte mínima e máxima são mantidas fora do intervalo configurado.</p>
+  </Panel>;
+}

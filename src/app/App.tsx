@@ -38,6 +38,7 @@ import WebTool from "../features/web/WebTools";
 import {
   BorderGenerator,
   ButtonGenerator,
+  ClampGenerator,
   CssUnitConverter,
 } from "../features/web/CSSTools";
 import { ComponentLibrary } from "../features/web/ComponentLibrary";
@@ -63,6 +64,21 @@ import "../features/electronics/electronics.css";
 const FilesTool = lazy(() =>
   import("../features/files/FilesTools").then((module) => ({
     default: module.FilesTool,
+  })),
+);
+const SubtitlesTool = lazy(() =>
+  import("../features/files/SubtitlesTool").then((module) => ({
+    default: module.SubtitlesTool,
+  })),
+);
+const JsonDiffTool = lazy(() =>
+  import("../features/programming/JsonDiffTool").then((module) => ({
+    default: module.JsonDiffTool,
+  })),
+);
+const MetadataTool = lazy(() =>
+  import("../features/files/MetadataTool").then((module) => ({
+    default: module.MetadataTool,
   })),
 );
 const CodeDataTool = lazy(() =>
@@ -205,10 +221,10 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = "yva-tools-preferencias.json";
+    anchor.download = "yva-tools-backup.json";
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showNotice("Preferências exportadas");
+    showNotice("Backup completo exportado");
   };
   const importSettings = async (file?: File) => {
     if (!file) return;
@@ -218,7 +234,7 @@ export default function App() {
       setHistory(storage.getHistory());
       setTheme(storage.getTheme());
       setLargeText(storage.getLargeText());
-      showNotice("Preferências importadas");
+      showNotice("Backup importado");
     } catch (error) {
       showNotice(
         error instanceof Error
@@ -230,7 +246,7 @@ export default function App() {
   const clearLocalData = () => {
     if (
       !window.confirm(
-        "Apagar favoritos, histórico e preferências salvos neste navegador?",
+        "Apagar favoritos, histórico, preferências, tarefas, cartões de estudo e registros de bancada salvos neste navegador?",
       )
     )
       return;
@@ -907,7 +923,10 @@ function SettingsPage({
       <section className="settings-card">
         <div>
           <strong>Dados neste dispositivo</strong>
-          <p>Favoritos e histórico ficam salvos apenas neste navegador.</p>
+          <p>
+            Seus dados ficam salvos apenas neste navegador, até você exportar um
+            backup.
+          </p>
         </div>
         <div className="local-stats">
           <span>{favorites} favoritos</span>
@@ -916,15 +935,16 @@ function SettingsPage({
       </section>
       <section className="settings-card data-actions">
         <div>
-          <strong>Backup das preferências</strong>
+          <strong>Backup dos dados locais</strong>
           <p>
-            Exporte ou importe favoritos, histórico e aparência em um arquivo
-            JSON.
+            Inclui favoritos, histórico, aparência, tarefas, cartões de estudo e
+            registros de bancada. Os dados continuam neste dispositivo até você
+            importar o backup em outro navegador.
           </p>
         </div>
         <div className="settings-buttons">
           <button className="text-button" onClick={exportSettings}>
-            Exportar favoritos e recentes
+            Exportar backup completo
           </button>
           <label className="text-button import-label">
             Importar backup
@@ -1011,6 +1031,8 @@ function ToolPage({
           return <BorderGenerator />;
         case "unidades-css":
           return <CssUnitConverter />;
+        case "css-clamp":
+          return <ClampGenerator />;
         case "kit-dev-web":
           return (
             <Suspense
@@ -1084,6 +1106,16 @@ function ToolPage({
           );
         case "json":
           return <JsonFormatter />;
+        case "json-diff":
+          return (
+            <Suspense
+              fallback={
+                <div className="coming-panel">Carregando comparador JSON…</div>
+              }
+            >
+              <JsonDiffTool />
+            </Suspense>
+          );
         case "base64":
           return <Base64Tool />;
         case "uuid":
@@ -1117,6 +1149,10 @@ function ToolPage({
               <CodeDataTool slug={slug} />
             </Suspense>
           );
+        case "pcb-3d":
+        case "editor-pcb":
+        case "editor-esquemas":
+        case "simulador-circuitos":
         case "lei-de-ohm":
         case "resistores":
         case "resistor-led":
@@ -1185,6 +1221,7 @@ function ToolPage({
         case "pomodoro":
         case "lista-tarefas":
         case "cartoes-estudo":
+        case "gerador-curriculo":
           return (
             <Suspense
               fallback={
@@ -1198,11 +1235,34 @@ function ToolPage({
               <ProductivityTool slug={slug} />
             </Suspense>
           );
+        case "conversor-legendas":
+          return (
+            <Suspense
+              fallback={
+                <div className="coming-panel">
+                  Carregando conversor de legendas…
+                </div>
+              }
+            >
+              <SubtitlesTool />
+            </Suspense>
+          );
+        case "remover-metadados":
+          return (
+            <Suspense
+              fallback={
+                <div className="coming-panel">
+                  Carregando editor de metadados…
+                </div>
+              }
+            >
+              <MetadataTool />
+            </Suspense>
+          );
         case "compressor":
         case "conversor-imagens":
         case "editor-imagens":
         case "recortar-imagem":
-        case "remover-metadados":
         case "conversor-imagens-lote":
         case "pdf-tools":
         case "compressor-pdf":

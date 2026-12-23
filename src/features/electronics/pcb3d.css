@@ -1,0 +1,10 @@
+.pcb3d-editor .pcb3d-canvas{display:block;width:100%;height:clamp(330px,58vh,680px);border:1px solid var(--line);border-radius:10px;background:#0e161b;touch-action:none;cursor:grab;outline-offset:3px}
+.pcb3d-editor .pcb3d-canvas:active{cursor:grabbing}
+.pcb3d-view,.pcb3d-plan{display:grid;gap:10px;min-width:0}
+.pcb3d-plan{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg)}
+.pcb3d-plan h3{margin:0;font-size:15px;color:var(--text)}
+.pcb3d-plan-svg{display:block;width:100%;max-height:560px;background:#214d3b;border-radius:6px;touch-action:none;cursor:crosshair}
+.pcb3d-outline{fill:#3be2b3;fill-opacity:.12;stroke:#31dfb0;stroke-width:.35;cursor:move}
+.pcb3d-selected{fill:#ffbd47;fill-opacity:.2;stroke:#ffbd47;stroke-width:.55;cursor:move}
+.pcb3d-handle{fill:#ffbd47;stroke:#2d281a;stroke-width:.3;cursor:nwse-resize}
+.pcb3d-index{fill:white;stroke:#16382c;stroke-width:.35;paint-order:stroke;pointer-events:none;font-weight:700}

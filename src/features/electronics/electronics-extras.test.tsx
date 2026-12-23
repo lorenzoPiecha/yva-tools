@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BoardMapTool, buildRepairQuote, ComponentFinder, decodeSmdCode, identifyKnownPart, normalizePartCode } from './ElectronicsExtras';
@@ -28,7 +29,7 @@ describe('novas ferramentas de eletrônica', () => {
   });
 
   it('mostra datasheet oficial na correspondência e busca externa para código desconhecido', () => {
-    render(<ComponentFinder />);
+    render(<MemoryRouter><ComponentFinder /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText('Código, inscrição ou nome'), { target: { value: 'NE555' } });
     expect(screen.getByRole('link', { name: /Abrir datasheet/ }).getAttribute('href')).toContain('ti.com/lit/ds');
     fireEvent.change(screen.getByLabelText('Código, inscrição ou nome'), { target: { value: 'ZZ99' } });

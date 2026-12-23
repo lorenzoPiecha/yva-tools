@@ -1,0 +1,7 @@
+.pcb3d-identifications{display:grid;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid var(--border,#46515b);border-radius:12px}
+.pcb3d-identifications h3,.pcb3d-identifications p{margin:0}
+.pcb3d-identifications-scroll{max-height:24rem;overflow:auto}
+.pcb3d-identifications table{border-collapse:collapse;width:100%;text-align:left}
+.pcb3d-identifications th,.pcb3d-identifications td{padding:.4rem;border-bottom:1px solid var(--border,#46515b)}
+.pcb3d-identifications input,.pcb3d-identifications select{max-width:100%;min-width:5rem}
+.pcb3d-identifications button{justify-self:start}

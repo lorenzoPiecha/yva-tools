@@ -1,5 +1,36 @@
 # Progresso do projeto
 
+## Editor de metadados de imagem — 2026-12-10
+
+- A ferramenta anterior de remoção foi ampliada: agora também adiciona e altera descrição, fabricante/modelo da câmera, autor, direitos autorais e data/hora EXIF em JPEG.
+- Ao editar, os campos comuns encontrados são pré-carregados e a orientação da imagem é preservada; campos EXIF avançados não reconhecidos são removidos ao gravar.
+- Em JPEG, a remoção elimina segmentos EXIF, XMP, IPTC e comentários sem recodificar os pixels, mantendo o perfil ICC. PNG, WebP, AVIF, BMP e GIF podem ter metadados removidos por regravação via Canvas; a saída depende do suporte do navegador e GIF animado fica limitado ao quadro renderizado.
+- Os arquivos são processados localmente, com limite de 25 MB e de 40 megapixels para regravação via Canvas.
+- Verificação desta etapa: `npm run typecheck` passou; `npm run build` passou. `npm test` não foi executado nesta etapa.
+
+## Gerador de currículo — 2026-12-10
+
+- Adicionado à categoria Produtividade e estudos um editor com resumo profissional, contatos essenciais, experiências, formação, competências, idiomas, cursos e certificações.
+- A prévia usa formato simples de uma coluna para facilitar leitura e impressão; o navegador gera a visualização de impressão e permite salvar em PDF.
+- Dados ficam somente no estado da página e são descartados ao sair ou recarregar. A interface orienta a não incluir documentos pessoais nem endereço completo.
+- Verificação desta etapa: `npm run typecheck` passou; `npm run build` passou. `npm test` não foi executado nesta etapa.
+
+## Novas ferramentas — 2026-12-10
+
+- Adicionado gerador de CSS `clamp()` com quatro parâmetros editáveis, prévia responsiva e código copiável.
+- Adicionado comparador estrutural de JSON, com caminhos das diferenças, limite de 1 MB por entrada e até 200 diferenças exibidas; a ordem das chaves não altera o resultado.
+- Adicionado conversor local de SRT e WebVTT com ajuste de timestamps, carregamento de arquivos de até 10 MB, cópia e download. Configurações específicas de WebVTT não são preservadas na conversão para SRT.
+- Verificações executadas: `npm run typecheck` passou; `npm run build` passou. `npm test` não foi executado nesta etapa.
+
+## Confiabilidade, backup e acessibilidade — 2026-12-10
+
+- Adicionado GitHub Actions para executar `npm run typecheck`, `npm test` e `npm run build` em cada push e pull request.
+- Backup versão 2 exporta e importa favoritos, histórico, tema, texto ampliado, tarefas, cartões de estudo e registros de bancada. Importação valida o conteúdo antes de salvar e mantém suporte à versão 1, que contém somente preferências.
+- A ação de apagar dados locais agora também remove tarefas, cartões e registros de bancada, com confirmação que lista os tipos de dados apagados.
+- Pomodoro não anuncia cada atualização de segundo para leitores de tela; anuncia a troca de foco/pausa quando a etapa termina.
+- Criado roteiro priorizado em `docs/ROADMAP.md` com pendências de revisão manual e propostas de ferramentas.
+- Verificação desta etapa: `npm run typecheck` passou; `npm run build` passou. A suíte `npm test` não foi executada nesta etapa.
+
 ## Expansão Desenvolvimento Web — entrega inicial segura — 2026-10-28
 
 - Auditadas as ferramentas existentes antes da implementação: gradientes, sombras e gerador de botões já estavam disponíveis e não foram duplicados.

@@ -41,4 +41,6 @@ Testes de interface: `npm test`.
 
 ## Próximos blocos
 
-Consulte `docs/PROGRESS.md`. A sequência planejada inclui desenvolvimento web, eletrônica, arquivos, programação, utilidades, rede/QR, mídia e produtividade, seguida de PWA, privacidade, desempenho e validação final.
+Consulte [`docs/ROADMAP.md`](docs/ROADMAP.md) para prioridades atualizadas e ideias de novas ferramentas, e [`docs/PROGRESS.md`](docs/PROGRESS.md) para o histórico de entregas. O PWA/offline permanece adiado até a revisão funcional e responsiva.
+
+Em push e pull request, o GitHub Actions executa typecheck, testes e build de produção.

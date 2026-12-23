@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, MapPin, Plus, Trash2 } from 'lucide-react';
 import { NumberField } from '../../components/NumberField';
@@ -15,7 +16,7 @@ const knownParts = [
 export function normalizePartCode(value: string) { return value.toLowerCase().replace(/[\s._-]/g, '').replace(/[^a-z0-9]/g, ''); }
 export function identifyKnownPart(query: string) { const normalized = normalizePartCode(query); const words = query.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (!normalized) return null; return knownParts.find((part) => part.match.some((alias) => normalizePartCode(alias) === normalized) || (words.length >= 5 && `${part.name} ${part.type}`.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(words))) ?? null; }
 export function ComponentFinder() {
-  const [query, setQuery] = useState(''); const part = identifyKnownPart(query); const search = encodeURIComponent(`${query.trim()} componente datasheet fabricante`);
+  const [searchParams] = useSearchParams(); const [query, setQuery] = useState(searchParams.get('q') ?? ''); const part = identifyKnownPart(query); const search = encodeURIComponent(`${query.trim()} componente datasheet fabricante`);
   return <Panel title="Identificador de componentes e datasheets" description="Pesquise pelo código impresso ou nome. Correspondências conhecidas são separadas de buscas externas, que precisam ser confirmadas."><label className="text-field"><span>Código, inscrição ou nome</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ex.: LM358, UC3842, NE555" autoCapitalize="characters"/></label>{query.trim() && (part ? <div className="research-results"><h3>Correspondência no catálogo local: {part.name}</h3><p><b>{part.type}</b> · {part.brand}</p><p>Confirme o sufixo completo, encapsulamento e revisão antes de aplicar dados ao circuito.</p><div className="research-links"><Link href={part.product}>Página do fabricante</Link><Link href={part.datasheet}>Abrir datasheet</Link></div></div> : <div className="research-results"><h3>Sem correspondência confirmada no catálogo local</h3><p>Inscrições curtas podem ser ambíguas ou variar por fabricante. Compare encapsulamento, circuito e marca do componente; nenhum resultado externo será tratado como identificação confirmada.</p><div className="research-links"><Link href={`https://www.google.com/search?q=${search}`}>Buscar código + datasheet</Link><Link href={`https://www.google.com/search?q=${encodeURIComponent(`"${query.trim()}" component datasheet`)}`}>Busca pela inscrição exata</Link></div></div>)}</Panel>;
 }
 
