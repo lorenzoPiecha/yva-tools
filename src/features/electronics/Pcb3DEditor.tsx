@@ -4,9 +4,10 @@ import { isBoard } from './pcbModel';
 import { modelFromBoard } from './pcb3dImport';
 import { clamp3, componentKinds, empty3D, example3D, loadImage3D, textures3D, upgrade3D, valid3D, type Body3D, type ComponentKind, type Model3D } from './pcb3dModel';
 import { analyzeGroq, createGroqCheckpoint, matchesGroqCheckpoint, groqStatus, type AnalysisReport, type GroqCheckpoint, type GroqMetric } from './pcb3dGroq';
-import { generateTypedParts, heightFor, kindLabels, makeTypedBody, shapeForKind } from './pcb3dComponents';
+import { heightFor, kindLabels, makeTypedBody, shapeForKind } from './pcb3dComponents';
 import { buildScene, exportGlb } from './pcb3dGeometry';
 import { Pcb3DView } from './Pcb3DView';
+import { formatResistorValue, readMyResistors, type ResistorSnapshot } from './resistorLibrary';
 import './schematic-editor.css';
 import './pcb-editor.css';
 import './pcb3d.css';
@@ -21,7 +22,7 @@ function NumberInput({label,value,min,max,onChange}:{label:string;value:number;m
     onBlur={e=>{const n=Number(e.target.value);if(e.target.value&&Number.isFinite(n))onChange(clamp3(n,min,max));else e.target.value=String(value);}}
     onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/></label>;
 }
-function overlap(a:Body3D,b:Body3D) {
+function overlap(a:Pick<Body3D,'x'|'y'|'w'|'d'>,b:Pick<Body3D,'x'|'y'|'w'|'d'>) {
   const area=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.d,b.y+b.d)-Math.max(a.y,b.y));
   return area/Math.min(a.w*a.d,b.w*b.d)>.5;
 }
@@ -40,6 +41,7 @@ export function Pcb3DEditor() {
   const [groq,setGroq]=useState<{configured:boolean;model:string;minIntervalMs?:number}|null>(null);
   const [detailed,setDetailed]=useState(true),[groqRunning,setGroqRunning]=useState(false);
   const [debug,setDebug]=useState(false),[report,setReport]=useState<AnalysisReport|null>(null);
+  const [savedResistors]=useState<ResistorSnapshot[]>(readMyResistors),[savedResistorId,setSavedResistorId]=useState('');
   const groqAbort=useRef<AbortController|null>(null);
   const groqCheckpoint=useRef<GroqCheckpoint|null>(null);
   const [resumeGroq,setResumeGroq]=useState(false);
@@ -69,6 +71,20 @@ export function Pcb3DEditor() {
     change({...model,parts:withoutCoveredAuto(model.parts.map(p=>p.id===b.id?b:p))});
   };
   const remove=()=>{if(!chosen)return;change({...model,parts:model.parts.filter(p=>p.id!==chosen.id)});setSelected(null);};
+  const rotateChosen=()=>{if(!chosen)return;const w=chosen.d,d=chosen.w;updatePart({x:chosen.x+(chosen.w-w)/2,y:chosen.y+(chosen.d-d)/2,w,d,orientation:chosen.orientation==='horizontal'?'vertical':'horizontal'});};
+  const importSavedResistor=()=>{
+    const saved=savedResistors.find(item=>item.id===savedResistorId);if(!saved)return;
+    if(model.parts.length>=300){setMessage('Limite de 300 componentes atingido.');return;}
+    const w=Math.min(10,model.width-2),d=Math.min(3,model.depth-2);
+    let position:{x:number;y:number}|null=null;
+    for(let y=1;y<=model.depth-d&&!position;y+=d+2)for(let x=1;x<=model.width-w;x+=w+2){
+      const candidate={x,y,w,d};if(!model.parts.some(part=>overlap(candidate,part))){position={x,y};break;}
+    }
+    if(!position){setMessage('Não há espaço livre para colocar o resistor.');return;}
+    const part=makeTypedBody('resistor',position.x,position.y,w,d);
+    part.label=saved.name||`Resistor ${formatResistorValue(saved.ohms)}`;part.value=formatResistorValue(saved.ohms);part.resistor={...saved,colors:[...saved.colors]};part.review=false;part.origin='manual';
+    change({...model,parts:[...model.parts,part]});setSelected(part.id);setMessage(`${part.label} importado com as faixas salvas.`);
+  };
   const assignKind=(id:string,kind:ComponentKind)=>{
     const live=current.current;
     change({...live,parts:live.parts.map(p=>{
@@ -78,22 +94,27 @@ export function Pcb3DEditor() {
     })});
   };
   const generateIdentified=()=>{
-    const live=current.current,count=live.parts.filter(p=>p.review&&p.kind&&p.kind!=='other').length;
+    const live=current.current,count=live.parts.filter(p=>p.review===false&&p.kind&&p.kind!=='other').length;
     if(!count)return;
-    change({...live,parts:generateTypedParts(live.parts)});setMessage(`${count} componente(s) identificados foram gerados em 3D.`);
+    change({...live,parts:live.parts.map(p=>p.review===false&&p.kind&&p.kind!=='other'?{...p,shape:shapeForKind(p.kind),texture:false}:p)});setMessage(`${count} componente(s) confirmados no modelo 3D.`);
   };
+  const clearDetections=()=>{const live=current.current,parts=live.parts.filter(p=>p.origin!=='auto');if(parts.length!==live.parts.length){change({...live,parts});setSelected(null);setMessage('Detecções apagadas. Componentes manuais foram mantidos.');}};
   const applyDetected=(detected:Body3D[],source:Model3D)=>{
     const live=current.current;if(live.photo!==source.photo||live.width!==source.width||live.depth!==source.depth)return;
     const added:Body3D[]=[];
     for(const p of detected){
-      if(live.parts.some(q=>overlap(p,q))||added.some(q=>overlap(p,q)))continue;
-      if(live.parts.length+added.length>=300)break;
-      added.push(p);
+      if(p.x<0||p.y<0||p.w<=0||p.d<=0||p.x+p.w>live.width||p.y+p.d>live.depth)continue;
+      if(live.parts.some(q=>q.origin!=='auto'&&overlap(p,q))||added.some(q=>overlap(p,q)))continue;
+      if(live.parts.filter(q=>q.origin!=='auto').length+added.length>=300)break;
+      added.push({...p,review:true,origin:'auto'});
     }
-    if(added.length)change({...live,parts:[...live.parts,...added]});
+    const retained=live.parts.filter(p=>p.origin!=='auto');
+    if(JSON.stringify(live.parts.filter(p=>p.origin==='auto'))!==JSON.stringify(added))change({...live,parts:[...retained,...added]});
   };
   const runGroq=async()=>{
-    const next=current.current;if(!next.photo||!groq?.configured)return;
+    const initial=current.current;if(!initial.photo||!groq?.configured)return;
+    if(initial.parts.some(p=>p.origin==='auto'))change({...initial,parts:initial.parts.filter(p=>p.origin!=='auto')});
+    const next=current.current;setSelected(null);
     const token=++task.current,controller=new AbortController();groqAbort.current=controller;setGroqRunning(true);setBusy(true);setMessage('A Groq está analisando a foto…');
     if(!groqCheckpoint.current||!matchesGroqCheckpoint(groqCheckpoint.current,next,detailed,groq.model))groqCheckpoint.current=createGroqCheckpoint(next,detailed,groq.model);
     const checkpoint=groqCheckpoint.current;
@@ -202,7 +223,7 @@ export function Pcb3DEditor() {
       <NumberInput label="Largura real (mm)" value={Number(width)||100} min={10} max={1000} onChange={n=>setWidth(String(n))}/>
       <NumberInput label="Altura da placa (mm)" value={Number(depth)||140} min={10} max={1000} onChange={n=>setDepth(String(n))}/>
       <button type="button" onClick={resize}>Aplicar escala</button>
-      {model.photo&&<button type="button" onClick={()=>setCalibration(!calibration)}>Alinhar foto pelos cantos</button>}
+      {model.photo&&<><button type="button" onClick={()=>setCalibration(!calibration)}>Alinhar foto pelos cantos</button><span className="se-hint">Se a foto tiver borda ou perspectiva, alinhe os 4 cantos antes de analisar.</span></>}
     </div>
     <div className="se-project">
       <button type="button" disabled={!model.photo||busy||!groq?.configured} onClick={()=>void runGroq()}>{resumeGroq&&groqCheckpoint.current&&matchesGroqCheckpoint(groqCheckpoint.current,model,detailed,groq?.model)?'Tentar recortes pendentes':'Analisar com Groq'}</button>
@@ -216,6 +237,7 @@ export function Pcb3DEditor() {
       <button type="button" disabled={!past.length||busy} onClick={undo}>Desfazer</button><button type="button" disabled={!future.length||busy} onClick={redo}>Refazer</button>
       <button type="button" disabled={busy} onClick={()=>{const m=example3D();change(m);setSelected(null);setCalibration(false);setMessage('Exemplo carregado.');}}>Carregar exemplo</button>
       <button type="button" onClick={()=>{groqAbort.current?.abort();task.current++;setBusy(false);change(empty3D());setReport(null);setWidth('100');setDepth('140');setSelected(null);setCalibration(false);}}>Novo modelo</button>
+      {savedResistors.length?<><label>Meus resistores <select aria-label="Resistor salvo" value={savedResistorId} onChange={e=>setSavedResistorId(e.target.value)}><option value="">Selecione</option>{savedResistors.map(item=><option key={item.id} value={item.id}>{item.name||formatResistorValue(item.ohms)}</option>)}</select></label><button type="button" disabled={!savedResistorId} onClick={importSavedResistor}>Importar salvo</button></>:<span className="se-hint">Meus resistores está vazio. <a href="/ferramentas/codigo-cores-resistor">Salvar um na calculadora</a>.</span>}
     </div>
     <p role="status" className="se-status">{message||'Envie uma foto frontal e bem iluminada. As medidas e alturas serão estimadas.'}</p>
     {report&&<p className="se-hint">Análise · {report.received} registros recebidos · {report.invalid} inválidos · {report.duplicates} duplicatas · {report.retried} recorte(s) reprocessado(s) · {report.accepted} únicos.</p>}
@@ -227,20 +249,21 @@ export function Pcb3DEditor() {
       <button type="button" onClick={()=>saveFile('diagnostico-groq.json',new Blob([JSON.stringify({...flow,componentes:current.current.parts.map(({label,kind,x,y,w,d,h,value})=>({label,kind,x,y,w,d,h,value}))},null,2)],{type:'application/json'}))}>Salvar diagnóstico JSON</button>
     </details>}
     <section className="pcb3d-identifications">
-      <h3>1. Componentes identificados</h3>
-      <p className="se-hint">Confira o tipo e a identificação de cada peça antes de gerar o 3D. Itens sem tipo definido permanecem na planta.</p>
+      <h3>1. Revisar detecções na foto 2D</h3>
+      <p className="se-hint">Confirme somente caixas de componentes físicos. Itens sem confirmação não entram no 3D.</p>
+      <button type="button" disabled={!model.parts.some(p=>p.origin==='auto')} onClick={clearDetections}>Apagar todas as detecções</button>
       {model.parts.length===0?<p>Nenhum componente identificado. Carregue a foto e analise com Groq.</p>:
         <div className="pcb3d-identifications-scroll"><table><thead><tr><th>Peça</th><th>Tipo</th><th>Valor lido</th><th>Dimensões (mm)</th><th>Confiança</th><th>Estado</th><th>Ações</th></tr></thead><tbody>
           {model.parts.map((p,i)=><tr key={p.id}>
             <td><input aria-label={`Identificação ${i+1}`} value={p.label} maxLength={80} onChange={e=>change({...model,parts:model.parts.map(q=>q.id===p.id?{...q,label:e.target.value}:q)})}/></td>
             <td><select aria-label={`Tipo da peça ${i+1}`} value={p.kind??''} onChange={e=>assignKind(p.id,e.target.value as ComponentKind)}><option value="">Definir tipo</option>{componentKinds.map(k=><option key={k} value={k}>{kindLabels[k]}</option>)}</select></td>
             <td>{p.value||'—'}</td><td>{p.w.toFixed(1)} × {p.d.toFixed(1)} × {p.h.toFixed(1)}</td><td>{p.confidence===undefined?'—':`${Math.round(p.confidence*100)}%`}</td>
-            <td>{p.review?'A revisar':'No 3D'}</td><td><button type="button" onClick={()=>{setSelected(p.id);plan.current?.scrollIntoView?.({block:'center'});}}>Localizar</button> <button type="button" onClick={()=>{change({...model,parts:model.parts.filter(q=>q.id!==p.id)});if(selected===p.id)setSelected(null);}}>Excluir</button></td>
+            <td>{p.review?'A revisar':'No 3D'}</td><td><button type="button" onClick={()=>{setSelected(p.id);plan.current?.scrollIntoView?.({block:'center'});}}>Editar na planta</button> <button type="button" onClick={()=>{change({...model,parts:model.parts.filter(q=>q.id!==p.id)});if(selected===p.id)setSelected(null);}}>Excluir</button></td>
           </tr>)}
         </tbody></table></div>}
-      <button type="button" disabled={busy||!model.parts.some(p=>p.review&&p.kind&&p.kind!=='other')} onClick={generateIdentified}>2. Gerar 3D dos identificados</button>
+      <button type="button" disabled={busy||!model.parts.some(p=>p.review===false&&p.kind&&p.kind!=='other')} onClick={generateIdentified}>2. Gerar 3D dos confirmados</button>
     </section>
-    <Pcb3DView model={renderModel} image={image}/>
+    <Pcb3DView model={renderModel} image={image} onPick={id=>{setSelected(id);window.setTimeout(()=>plan.current?.scrollIntoView?.({block:'center',behavior:'smooth'}),0);}}/>
     <div className="pcb3d-plan">
       <h3>Editar componentes na planta</h3>
       <label><input type="checkbox" checked={debug} onChange={e=>setDebug(e.target.checked)}/> Depuração na foto com tipos e medidas</label>
@@ -249,6 +272,7 @@ export function Pcb3DEditor() {
         <label className="text-field"><span>Tipo para adicionar</span><select value={drawKind} onChange={e=>setDrawKind(e.target.value as ComponentKind)}>{componentKinds.filter(k=>k!=='other').map(k=><option key={k} value={k}>{kindLabels[k]}</option>)}</select></label>
         <button type="button" aria-pressed={mode==='draw'} onClick={()=>setMode('draw')}>Adicionar na foto</button>
         <button type="button" disabled={!chosen} onClick={remove}>Excluir componente</button>
+        <button type="button" disabled={!chosen} onClick={rotateChosen}>Girar 90°</button>
         <button type="button" disabled={!model.parts.some(p=>p.origin==='auto')||!model.parts.some(p=>p.origin==='manual')} onClick={()=>{const parts=withoutCoveredAuto(model.parts);if(parts.length!==model.parts.length){change({...model,parts});setSelected(null);setMessage(`${model.parts.length-parts.length} duplicata(s) automática(s) removida(s).`);}else setMessage('Nenhuma duplicata sobreposta encontrada.');}}>Remover duplicatas sobrepostas</button>
       </div>
         <p className="se-hint">{mode==='select'?'Clique em um volume para selecionar. Contornos tracejados são sugestões que precisam de confirmação.':'Clique e arraste sobre a foto para delimitar o componente.'}</p>

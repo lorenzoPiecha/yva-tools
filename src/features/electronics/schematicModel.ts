@@ -1,7 +1,7 @@
-export const componentKinds = ['resistor','capacitor','polarCap','inductor','diode','zener','led','source','battery','switch','fuse','crystal','pot','transistor','mosfet','opamp','relay','transformer','ic','ic8','ic14','ic16','ic20','ground','connector','connector4','testpoint','junction'] as const;
+export const componentKinds = ['resistor','capacitor','polarCap','inductor','diode','zener','led','source','battery','switch','fuse','crystal','pot','transistor','transistorNpn','transistorPnp','mosfet','mosfetN','mosfetP','opamp','relay','transformer','ic','ic8','ic14','ic16','ic20','ground','connector','connector4','testpoint','junction'] as const;
 export type Kind = typeof componentKinds[number];
 export type Point = { x: number; y: number };
-export type Part = Point & { id: string; kind: Kind; value: string; rotation: number };
+export type Part = Point & { id: string; kind: Kind; value: string; rotation: number; resistor?: ResistorSnapshot };
 export type Endpoint = Point | { part: string; pin: number };
 export type Wire = { id: string; from: Endpoint; to: Endpoint };
 export type Schematic = { version: 1; name: string; parts: Part[]; wires: Wire[] };
@@ -19,8 +19,12 @@ export const definitions: Record<Kind, { name: string; prefix: string; value: st
   fuse: { name: 'Fusível', prefix: 'F', value: '1 A', pins: [{x:-2,y:0},{x:2,y:0}] },
   crystal: { name: 'Cristal', prefix: 'Y', value: '16 MHz', pins: [{x:-2,y:0},{x:2,y:0}] },
   pot: { name: 'Potenciômetro', prefix: 'RV', value: '10 kΩ', pins: [{x:-2,y:0},{x:2,y:0},{x:0,y:2}] },
-  transistor: { name: 'Transistor BJT', prefix: 'Q', value: '2N3904', pins: [{x:-2,y:0},{x:2,y:-1},{x:2,y:1}] },
-  mosfet: { name: 'MOSFET', prefix: 'Q', value: 'IRLZ44N', pins: [{x:-2,y:0},{x:2,y:-1},{x:2,y:1}] },
+  transistor: { name: 'Transistor BJT', prefix: 'Q', value: '2N3904 · NPN', pins: [{x:-2,y:0},{x:2,y:-1},{x:2,y:1}] },
+  transistorNpn: { name: 'BJT NPN', prefix: 'Q', value: '2N3904', pins: [{x:-2,y:0},{x:2,y:-1},{x:2,y:1}] },
+  transistorPnp: { name: 'BJT PNP', prefix: 'Q', value: '2N3906', pins: [{x:-2,y:0},{x:2,y:-1},{x:2,y:1}] },
+  mosfet: { name: 'MOSFET', prefix: 'Q', value: 'IRLZ44N · canal N', pins: [{x:-2,y:0},{x:2,y:-1},{x:2,y:1}] },
+  mosfetN: { name: 'MOSFET canal N', prefix: 'Q', value: 'IRLZ44N', pins: [{x:-2,y:0},{x:2,y:-1},{x:2,y:1}] },
+  mosfetP: { name: 'MOSFET canal P', prefix: 'Q', value: 'IRF9540', pins: [{x:-2,y:0},{x:2,y:-1},{x:2,y:1}] },
   opamp: { name: 'Amplificador operacional', prefix: 'U', value: 'Op-amp', pins: [{x:-2,y:-1},{x:-2,y:1},{x:2,y:0},{x:0,y:-2},{x:0,y:2}] },
   relay: { name: 'Relé', prefix: 'K', value: '5 V', pins: [{x:-2,y:-1},{x:-2,y:1},{x:2,y:-1},{x:2,y:1}] },
   transformer: { name: 'Transformador', prefix: 'T', value: '1:1', pins: [{x:-2,y:-1},{x:-2,y:1},{x:2,y:-1},{x:2,y:1}] },
@@ -59,8 +63,27 @@ export function resolveEndpoint(endpoint: Endpoint, parts: Part[]): Point | null
   return endpoint;
 }
 export function wirePath(a: Point, b: Point): string {
-  return `M ${a.x * GRID} ${a.y * GRID} H ${b.x * GRID} V ${b.y * GRID}`;
+  return a.y === b.y ? `M ${a.x * GRID} ${a.y * GRID} H ${b.x * GRID}` : `M ${a.x * GRID} ${a.y * GRID} V ${b.y * GRID} H ${b.x * GRID}`;
 }
+export function normalizeWires(wires: Wire[], parts: Part[]): Wire[] {
+  let result=wires.filter(w=>{const a=resolveEndpoint(w.from,parts),b=resolveEndpoint(w.to,parts);return !!a&&!!b&&(a.x!==b.x||a.y!==b.y);});
+  let changed=true;
+  while(changed){changed=false;outer:for(let i=0;i<result.length;i++)for(let j=i+1;j<result.length;j++){
+    const a=result[i]!,b=result[j]!,aa=resolveEndpoint(a.from,parts)!,ab=resolveEndpoint(a.to,parts)!,ba=resolveEndpoint(b.from,parts)!,bb=resolveEndpoint(b.to,parts)!;
+    const candidates:Array<[Point,Endpoint,Point,Endpoint]>=[[ab,a.to,ba,b.from],[ab,a.to,bb,b.to],[aa,a.from,ba,b.from],[aa,a.from,bb,b.to]];
+    const shared=candidates.find(([p,,,q])=>{const rp=resolveEndpoint(p,parts)!,rq=resolveEndpoint(q,parts)!;return rp.x===rq.x&&rp.y===rq.y;});
+    if(!shared)continue;const [joint,ja,,jbEnd]=shared;
+    const degree=result.reduce((n,w)=>n+([w.from,w.to].filter(e=>{const p=resolveEndpoint(e,parts)!;return p.x===joint.x&&p.y===joint.y;}).length),0);
+    const otherA=sameEndpoint(ja,a.from)?ab:aa,otherB=sameEndpoint(jbEnd,b.from)?bb:ba;
+    const horizontal=otherA.y===joint.y&&otherB.y===joint.y&&aa.y===ab.y&&ba.y===bb.y;
+    const vertical=otherA.x===joint.x&&otherB.x===joint.x&&aa.x===ab.x&&ba.x===bb.x;
+    if(degree!==2||(!horizontal&&!vertical))continue;
+    const outerA=sameEndpoint(ja,a.from)?a.to:a.from,outerB=sameEndpoint(jbEnd,b.from)?b.to:b.from;
+    result=[...result.filter((_,k)=>k!==i&&k!==j),{id:a.id,from:outerA,to:outerB}];changed=true;break outer;
+  }}
+  return result;
+}
+function sameEndpoint(a:Endpoint,b:Endpoint):boolean{return 'part' in a&&'part' in b?a.part===b.part&&a.pin===b.pin:!('part' in a)&&!('part' in b)&&a.x===b.x&&a.y===b.y;}
 export function makePart(kind: Kind, x: number, y: number, parts: Part[]): Part {
   const def = definitions[kind];
   let n = 1;
@@ -155,8 +178,8 @@ export function isSchematic(value: unknown): value is Schematic {
   if (!value || typeof value !== 'object') return false;
   const d = value as Schematic;
   if (d.version !== 1 || typeof d.name !== 'string' || d.name.length > 120 || !Array.isArray(d.parts) || !Array.isArray(d.wires) || d.parts.length > 500 || d.wires.length > 1500) return false;
-  const point = (p: Point) => !!p && Number.isInteger(p.x) && Number.isInteger(p.y) && p.x >= 0 && p.x <= WIDTH && p.y >= 0 && p.y <= HEIGHT;
-  if (!d.parts.every(p => p && typeof p.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(p.id) && componentKinds.includes(p.kind) && point(p) && typeof p.value === 'string' && p.value.length <= 80 && Number.isInteger(p.rotation) && p.rotation >= 0 && p.rotation <= 3)) return false;
+  const point = (p: Point) => !!p && Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y);
+  if (!d.parts.every(p => p && typeof p.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(p.id) && componentKinds.includes(p.kind) && point(p) && typeof p.value === 'string' && p.value.length <= 80 && Number.isInteger(p.rotation) && p.rotation >= 0 && p.rotation <= 3 && (p.resistor===undefined || p.kind==='resistor'&&isResistorSnapshot(p.resistor)))) return false;
   if (new Set(d.parts.map(p => p.id)).size !== d.parts.length) return false;
   const endpoint = (e: Endpoint) => !!e && typeof e === 'object' && (('part' in e) ? typeof e.part === 'string' && Number.isInteger(e.pin) && e.pin >= 0 && !!d.parts.find(p => p.id === e.part && e.pin < definitions[p.kind].pins.length) : point(e));
   return d.wires.every(w => w && typeof w.id === 'string' && w.id.length <= 80 && endpoint(w.from) && endpoint(w.to)) && new Set(d.wires.map(w => w.id)).size === d.wires.length;
@@ -172,3 +195,8 @@ export function unconnectedPins(doc: Schematic): string[] {
   }
   return doc.parts.filter(p => p.kind !== 'junction' && p.kind !== 'ground').flatMap(p => definitions[p.kind].pins.flatMap((_,i) => connected.has(`${p.id}:${i}`) ? [] : [`${p.id} · pino ${pinNumber(p.kind,i)}`]));
 }
+export function unconnectedPinPoints(doc:Schematic):Array<{id:string;label:string;point:Point}>{
+  const connected=new Set<string>();for(const w of doc.wires)for(const e of [w.from,w.to])if('part'in e)connected.add(`${e.part}:${e.pin}`);else for(const p of doc.parts)definitions[p.kind].pins.forEach((_,i)=>{const at=pinPosition(p,i);if(at.x===e.x&&at.y===e.y)connected.add(`${p.id}:${i}`);});
+  return doc.parts.filter(p=>!['junction','ground'].includes(p.kind)).flatMap(p=>definitions[p.kind].pins.flatMap((_,i)=>connected.has(`${p.id}:${i}`)?[]:[{id:`${p.id}:${i}`,label:`${p.id} · pino ${pinNumber(p.kind,i)}`,point:pinPosition(p,i)}]));
+}
+import { isResistorSnapshot, type ResistorSnapshot } from './resistorLibrary';

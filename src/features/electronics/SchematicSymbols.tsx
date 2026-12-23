@@ -1,6 +1,6 @@
 import { definitions, pinNumber, type Kind } from './schematicModel';
 
-const boxed = (kind: Kind) => ['ic','ic8','ic14','ic16','ic20','pot','transistor','mosfet','opamp','relay','transformer','connector','connector4'].includes(kind);
+const boxed = (kind: Kind) => ['ic','ic8','ic14','ic16','ic20','opamp','connector','connector4'].includes(kind);
 const tall = (kind: Kind) => ['ic8','ic14','ic16','ic20'].includes(kind);
 export function SymbolShape({ kind }: { kind: Kind }) {
   switch (kind) {
@@ -12,7 +12,18 @@ export function SymbolShape({ kind }: { kind: Kind }) {
     case 'source': return <><path d="M-40 0H-21 M21 0H40"/><circle r="21"/><path d="M-13 0h10 m-5 -5v10 M5 0h9"/></>;
     case 'battery': return <path d="M-40 0H-12 M12 0H40 M-12 -21V21 M-5 -12V12 M5 -21V21 M12 -12V12"/>;
     case 'switch': return <><path d="M-40 0H-23 M23 0H40 M-21 -2L16 -20"/><circle cx="-23" r="3"/><circle cx="23" r="3"/></>;
-    case 'fuse': return <><path d="M-40 0H-22 M22 0H40 M-22 0H22"/><rect x="-22" y="-9" width="44" height="18"/></>;
+    case 'fuse': return <><path d="M-40 0H-18 M18 0H40"/><rect x="-18" y="-9" width="36" height="18"/><path d="M-13 0H13"/></>;
+    case 'pot': return <><path d="M-40 0H-23 M23 0H40 M0 40V10L10 -1"/><rect x="-23" y="-9" width="46" height="18"/><path d="M5 -6L12 0L4 2Z"/></>;
+    case 'transistor': case 'transistorNpn': case 'transistorPnp': return <>
+      <path d="M-40 0H-10 M5 -7L40 -20 M5 7L40 20 M-10 -14V14"/><circle r="24"/>
+      {kind === 'transistorPnp' ? <path d="M25 15L14 8L17 18Z" fill="currentColor"/> : <path d="M14 8L25 15L17 18Z" fill="currentColor"/>}
+    </>;
+    case 'mosfet': case 'mosfetN': case 'mosfetP': return <>
+      <path d="M-40 0H-16 M-12 -14V14 M5 -14V14 M5 -12L40 -20 M5 12L40 20"/>
+      {kind === 'mosfetP' ? <path d="M-1 0L8 -4L8 4Z" fill="currentColor"/> : <path d="M8 0L-1 -4L-1 4Z" fill="currentColor"/>}
+    </>;
+    case 'relay': return <><path d="M-40 -20H-22 M-40 20H-22 M22 -20H40 M22 20H40"/><rect x="-22" y="-15" width="22" height="30" rx="5"/><path d="M-18 -9C-8 -9 -8 9 -18 9 M0 -20V-5 M0 -5L17 -17 M0 20V7"/><circle cx="22" cy="-20" r="2"/></>;
+    case 'transformer': return <><path d="M-40 -20H-19 M-40 20H-19 M19 -20H40 M19 20H40 M-3 -22V22 M3 -22V22"/><path d="M-19 -20C-4 -20 -4 -12 -19 -12C-4 -12 -4 -4 -19 -4C-4 -4 -4 4 -19 4C-4 4 -4 12 -19 12C-4 12 -4 20 -19 20 M19 -20C4 -20 4 -12 19 -12C4 -12 4 -4 19 -4C4 -4 4 4 19 4C4 4 4 12 19 12C4 12 4 20 19 20"/></>;
     case 'crystal': return <><path d="M-40 0H-15 M15 0H40 M-15 -20V20 M15 -20V20"/><rect x="-8" y="-15" width="16" height="30"/></>;
     case 'ground': return <path d="M0 -20V0 M-16 0H16 M-11 7H11 M-5 14H5"/>;
     case 'junction': case 'testpoint': return <circle r={kind === 'junction' ? 5 : 8} className={kind === 'junction' ? 'se-junction' : undefined}/>;
@@ -31,26 +42,22 @@ export function SymbolIcon({ kind }: { kind: Kind }) {
 }
 export function PlacedSymbol({ kind, value, id, rotation, selected, showPins }: { kind: Kind; value: string; id: string; rotation: number; selected: boolean; showPins: boolean }) {
   const pins = definitions[kind].pins;
-  const halfHeight = tall(kind) ? Math.max(...pins.map(p => Math.abs(p.y))) * 20 + 16 : 39;
+  const halfHeight = tall(kind) ? Math.max(...pins.map(p => Math.abs(p.y))) * 20 + 30 : 70;
   const simple = !boxed(kind) && !['ground','junction','testpoint'].includes(kind);
   const caption = value ? `${id} · ${value}` : id;
   return <g transform={`rotate(${rotation * 90})`}>
-    <rect data-editor-only="true" x="-46" y={-halfHeight} width="92" height={halfHeight*2} fill="transparent"/>
-    {selected && <rect data-editor-only="true" className="se-selection" x="-46" y={-halfHeight} width="92" height={halfHeight*2} rx="5"/>}
-    {simple ? <g className="se-symbol">
-      <path d="M-40 0H-33 M33 0H40"/><rect className="se-component-card" x="-33" y="-23" width="66" height="46" rx="5"/>
-      <g transform="translate(0 -8) scale(.43)"><SymbolShape kind={kind}/></g>
-    </g> : <g className="se-symbol"><SymbolShape kind={kind}/></g>}
-    {kind !== 'junction' && <g data-edit-value="true" className="se-value-hit">
+    <rect data-editor-only="true" x="-62" y={-halfHeight} width="124" height={halfHeight*2} fill="transparent"/>
+    <g className={`se-symbol${selected?' se-selected':''}`}><SymbolShape kind={kind}/></g>
+    {kind !== 'junction' && <g data-edit-value="true" className="se-value-hit" transform={`rotate(${-rotation * 90})`}>
       <title>{caption} · clique para editar</title>
       {boxed(kind) ? <><text className="se-value-text" x="0" y="-3" textAnchor="middle">{id}</text>
         <text className="se-value-text" x="0" y="9" textAnchor="middle" textLength={value.length>6?32:undefined} lengthAdjust="spacingAndGlyphs">{value}</text></> :
-      <text className="se-value-text" x={0} y={simple ? 16 : 30}
-        textAnchor="middle" textLength={caption.length > 10 ? 58 : undefined} lengthAdjust="spacingAndGlyphs">{caption}</text>}
+      <text className="se-value-text" x={0} y={simple ? 60 : 30}
+        textAnchor="middle">{caption}</text>}
     </g>}
     {pins.map((p,i) => <g key={i} data-pin={i} data-part={id}>
-      <circle cx={p.x * 20} cy={p.y * 20} r="8" fill="transparent" data-editor-only="true"/>
-      {showPins && <circle className="se-pin" data-editor-only="true" cx={p.x * 20} cy={p.y * 20} r="4"/>}
+      <circle cx={p.x * 20} cy={p.y * 20} r="12" fill="transparent" data-editor-only="true"/>
+      <circle className={`se-pin${showPins?' se-pin-active':''}`} data-editor-only="true" cx={p.x * 20} cy={p.y * 20} r="4"/>
     </g>)}
   </g>;
 }

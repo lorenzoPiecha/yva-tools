@@ -1,4 +1,5 @@
 import type { Model3D } from './pcb3dModel';
+import { resistorBandHex } from './resistorLibrary';
 export type V3=[number,number,number];
 export type UV=[number,number];
 export type Mesh={positions:number[];normals:number[];uv:number[];colors:number[]};
@@ -68,8 +69,9 @@ export function buildScene(model:Model3D):Scene {
       };
       const lead=rgb('#b5b9bb');tube(0,length,Math.max(.06,rad*.17),lead);
       tube(length*.17,length*.83,rad,col);
-      const bands=p.kind==='diode'?[.71]:p.kind==='resistor'?[.29,.42,.56,.72]:[.70];
-      for(const t of bands)tube(length*t,length*(t+.035),rad*1.012,rgb(p.kind==='resistor'?'#80613e':'#b4bac0'));
+      const bandPositions=p.resistor?.bandCount===4?[.27,.43,.59,.78]:p.resistor?.bandCount===5?[.24,.37,.50,.63,.78]:p.resistor?.bandCount===6?[.21,.34,.47,.60,.71,.81]:[.29,.42,.56,.72];
+      const bands=p.kind==='diode'?[{at:.71,color:'#b4bac0'}]:p.kind==='resistor'&&p.resistor?p.resistor.colors.map((color,index)=>({at:bandPositions[index]!,color:resistorBandHex[color]??'#80613e'})):p.kind==='resistor'?bandPositions.map(at=>({at,color:'#80613e'})):[{at:.70,color:'#b4bac0'}];
+      for(const band of bands)tube(length*band.at,length*(band.at+.035),rad*1.012,rgb(band.color));
       continue;
     }
     // Ceramic discs and varistors stand on two leads. Their broad face follows
@@ -136,9 +138,10 @@ export function buildScene(model:Model3D):Scene {
       if(alongX){detailBox(x,z+short*.24,end,short*.52,0,h*.42,metal);detailBox(x1-end,z+short*.24,end,short*.52,0,h*.42,metal);}
       else{detailBox(x+short*.24,z,short*.52,end,0,h*.42,metal);detailBox(x+short*.24,z1-end,short*.52,end,0,h*.42,metal);}
       if(p.kind==='diode'||p.kind==='resistor'){
-        const bands=p.kind==='diode'?[.76]:[.25,.46,.67];
-        for(const at of bands){
-          const c=rgb(p.kind==='diode'?'#c5c8c8':'#756b60'),th=Math.max(.03,short*.09);
+        const positions=p.resistor?.bandCount===4?[.25,.43,.61,.78]:p.resistor?.bandCount===5?[.22,.36,.50,.64,.78]:p.resistor?.bandCount===6?[.19,.32,.45,.58,.70,.80]:[.25,.46,.67];
+        const bands=p.kind==='diode'?[{at:.76,color:'#c5c8c8'}]:p.resistor?p.resistor.colors.map((color,index)=>({at:positions[index]!,color:resistorBandHex[color]??'#756b60'})):positions.map(at=>({at,color:'#756b60'}));
+        for(const band of bands){
+          const at=band.at,c=rgb(band.color),th=Math.max(.03,short*.09);
           if(alongX)detailBox(x+length*at,z+short*.19,th,short*.62,h+.005,h+.018,c);
           else detailBox(x+short*.19,z+length*at,short*.62,th,h+.005,h+.018,c);
         }

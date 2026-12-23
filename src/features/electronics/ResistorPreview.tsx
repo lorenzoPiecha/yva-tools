@@ -1,19 +1,5 @@
 import { useId } from "react";
-
-const colors: Record<string, string> = {
-  Preto: "#171717",
-  Marrom: "#794629",
-  Vermelho: "#c92728",
-  Laranja: "#ee7722",
-  Amarelo: "#f2cc27",
-  Verde: "#238342",
-  Azul: "#2867c7",
-  Violeta: "#8549a9",
-  Cinza: "#858585",
-  Branco: "#f4f1e8",
-  Ouro: "#c39a37",
-  Prata: "#aeb6bf",
-};
+import { resistorBandHex as colors } from './resistorLibrary';
 
 const positions: Record<number, number[]> = {
   4: [175, 219, 263, 396],

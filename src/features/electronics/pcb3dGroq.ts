@@ -17,9 +17,11 @@ export function groqComponentsToBodies(input:unknown,model:Pick<Model3D,'width'|
     const c=item as Record<string,unknown>,kind=c.kind as ComponentKind;
     if(!componentKinds.includes(kind)||![c.x,c.y,c.w,c.h,c.confidence].every(n=>typeof n==='number'&&Number.isFinite(n)))return reject();
     const x=c.x as number,y=c.y as number,w=c.w as number,h=c.h as number,confidence=c.confidence as number;
-    if(x<0||y<0||x>=1000||y>=1000||w<=0||h<=0||x+w>1000||y+h>1000||confidence<0||confidence>1)return reject();
+    if(x<0||y<0||x>=1000||y>=1000||w<=0||h<=0||x+w>1000||y+h>1000||confidence<.65||confidence>1)return reject();
     const bw=w*model.width/1000,bd=h*model.depth/1000;
     if(bw<.2||bd<.2)return reject();
+    const maxFootprint:Record<ComponentKind,number>={'capacitor-vertical':25,'capacitor-axial':55,'capacitor-film':50,'capacitor-ceramic':18,'inductor-vertical':35,'inductor-ring':45,'inductor-box':45,transformer:65,diode:70,resistor:90,ic:70,'ic-dip':70,'ic-sop':45,connector:120,relay:55,varistor:30,transistor:22,led:20,other:80};
+    if(Math.max(bw,bd)>maxFootprint[kind])return reject();
     const p=makeTypedBody(kind,x*model.width/1000,y*model.depth/1000,bw,bd);
     p.label=typeof c.label==='string'&&c.label.trim()?c.label.trim().slice(0,80):p.label;
     p.value=typeof c.value==='string'?c.value.slice(0,80):'';

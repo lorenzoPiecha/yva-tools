@@ -17,7 +17,14 @@ describe('Componentes identificados pela Groq',()=>{
   });
   it('descarta dados inválidos e duplicatas e marca incertezas',()=>{
     const parts=groqComponentsToBodies([null,{...cap,x:-1},{...cap,kind:'unknown'},cap,{...cap,confidence:.7},{...cap,x:700,confidence:.5}],empty3D());
-    expect(parts).toHaveLength(2);expect(parts[1]!.review).toBe(true);
+    expect(parts).toHaveLength(1);expect(parts[0]!.review).toBe(true);
     expect(shapeForKind('inductor-ring')).toBe('toroid');
+  });
+  it('renders exactly the confirmed components and omits unconfirmed detections',()=>{
+    const m=empty3D(),confirmed={...groqComponentsToBodies([cap],m)[0]!,review:false},pending={...groqComponentsToBodies([{...cap,x:500}],m)[0]!,review:true};
+    const base=buildScene(m).solid.positions.length;
+    expect(buildScene({...m,parts:[pending]}).solid.positions.length).toBe(base);
+    expect(buildScene({...m,parts:[confirmed]}).solid.positions.length).toBeGreaterThan(base);
+    expect(buildScene({...m,parts:[confirmed,pending]}).solid.positions.length).toBe(buildScene({...m,parts:[confirmed]}).solid.positions.length);
   });
 });

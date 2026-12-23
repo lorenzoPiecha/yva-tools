@@ -18,6 +18,7 @@ import {
 } from "../../components/NumberField";
 import { CalculationDetails } from "../../components/CalculationDetails";
 import { ResistorPreview } from "./ResistorPreview";
+import { formatResistorValue, makeResistorSnapshot, readMyResistors, sameResistor, writeMyResistors, type ResistorSnapshot } from './resistorLibrary';
 import {
   ComponentFinder,
   BoardMapTool,
@@ -1078,6 +1079,11 @@ function ResistorBandsTool() {
     "Marrom",
     "Marrom",
   ]);
+  const [savedResistors,setSavedResistors] = useState<ResistorSnapshot[]>(readMyResistors);
+  const [resistorName,setResistorName] = useState('');
+  const [power,setPower] = useState('');
+  const [renameValues,setRenameValues] = useState<Record<string,string>>({});
+  const [libraryMessage,setLibraryMessage] = useState('');
   const result = calculateResistorBands(bands.slice(0, count));
   const digits = Object.keys(resistorDigits);
   const toleranceColors = Object.keys(tolerances);
@@ -1093,6 +1099,22 @@ function ResistorBandsTool() {
     setBands((current) =>
       current.map((item, i) => (i === index ? color : item)),
     );
+  const saveResistor = () => {
+    if (!result) return;
+    const parsedPower=power.trim()?parseEngineeringNumber(power,'W'):undefined;
+    if (power.trim() && (!parsedPower || parsedPower<=0)) return;
+    const snapshot=makeResistorSnapshot({name:resistorName.trim()||undefined,ohms:result.resistance,bandCount:count as 4|5|6,colors:bands.slice(0,count),tolerance:result.tolerance,tempco:result.ppm,power:parsedPower||undefined});
+    const current=readMyResistors(),duplicate=current.find(item=>sameResistor(item,snapshot));
+    if (duplicate) { setSavedResistors(current); setLibraryMessage('Esse resistor já está salvo.'); return; }
+    const next=[...current,snapshot]; try { writeMyResistors(next); setSavedResistors(next); setResistorName(''); setLibraryMessage('Resistor salvo em Meus resistores.'); } catch { setLibraryMessage('Não foi possível salvar neste navegador.'); }
+  };
+  const renameResistor = (item:ResistorSnapshot) => {
+    const next=savedResistors.map(saved=>saved.id===item.id?{...saved,name:renameValues[item.id]?.trim()||undefined}:saved);
+    try { writeMyResistors(next); setSavedResistors(next); } catch { setLibraryMessage('Não foi possível renomear neste navegador.'); }
+  };
+  const deleteResistor = (id:string) => {
+    const next=savedResistors.filter(item=>item.id!==id); try { writeMyResistors(next); setSavedResistors(next); } catch { setLibraryMessage('Não foi possível excluir neste navegador.'); }
+  };
   const changeCount = (next: number) => {
     if (next === count) return;
     setBands((current) => {
@@ -1200,6 +1222,19 @@ function ResistorBandsTool() {
           representa um dígito significativo.
         </Invalid>
       )}
+      <div className="electronics-fields">
+        <label className="text-field"><span>Nome (opcional)</span><input value={resistorName} maxLength={80} onChange={event=>setResistorName(event.target.value)}/></label>
+        <label className="text-field"><span>Potência (opcional)</span><input value={power} placeholder="ex.: 1/4 W" onChange={event=>setPower(event.target.value)}/></label>
+        <button type="button" className="primary-button" disabled={!result} onClick={saveResistor}>Salvar resistor</button>
+      </div>
+      {libraryMessage && <p role="status">{libraryMessage}</p>}
+      <h3>Meus resistores</h3>
+      {!savedResistors.length ? <p className="electronics-note">Nenhum resistor salvo ainda.</p> : <div className="electronics-fields">{savedResistors.map(item=><div className="electronics-result" key={item.id}>
+        <strong>{formatResistorValue(item.ohms)} · ±{item.tolerance}% · {item.colors.join(', ')}</strong>
+        <label className="text-field"><span>Nome</span><input aria-label={`Nome de ${item.id}`} value={renameValues[item.id]??item.name??''} onChange={event=>setRenameValues(current=>({...current,[item.id]:event.target.value}))}/></label>
+        <button type="button" onClick={()=>renameResistor(item)}>Renomear</button>
+        <button type="button" onClick={()=>deleteResistor(item.id)}>Excluir</button>
+      </div>)}</div>}
       <p className="electronics-note">
         Confirme o código no componente ou datasheet: a sequência visual pode
         variar e não informa a potência nominal do resistor.
